@@ -71,6 +71,23 @@ The same pattern applies to any Go program using go-libp2p with QUIC: apply
 the go-libp2p patch, then pass `keyLogOption()` as an extra argument to
 `libp2p.Transport(libp2pquic.NewTransport, ...)`.
 
+### eth-p2p-z (Zig / quiche)
+
+[eth-p2p-z](https://github.com/zen-eth/eth-p2p-z) is a non-Go libp2p
+implementation (Zig, quiche QUIC). It exports the keylog **natively — no patch
+needed** — via the standard `SSLKEYLOGFILE` env var (it wires BoringSSL's
+`SSL_CTX_set_keylog_callback`). Just set it when launching the node:
+
+```bash
+SSLKEYLOGFILE=keys.log libp2p-gossipsub-interop role=listen mode=pub port=9000 ...
+```
+
+`test-data/eth-p2p-z.pcap` was captured this way (two nodes exchanging gossipsub
+over loopback QUIC). One caveat: eth-p2p-z's quiche sends a QUIC Retry whose
+post-Retry Initial trips tshark's default out-of-order CRYPTO reassembly, so
+decrypt these captures with `-o quic.reassemble_crypto_out_of_order:FALSE` (see
+`test.sh`).
+
 ## Capture Procedure
 
 The order matters: **start tcpdump before the client** so that all QUIC

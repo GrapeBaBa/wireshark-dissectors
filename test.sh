@@ -122,6 +122,34 @@ check_zero "No Lua errors in summary" "$(echo "$SUMMARY2" | grep -ci "lua error"
 check_zero "No Lua errors in verbose" "$(echo "$VERBOSE2" | grep -ci "lua error" || true)"
 
 # ==========================================================================
+# Test 3: eth-p2p-z.pcap — QUIC gossipsub from eth-p2p-z (a Zig/quiche libp2p
+# implementation, not a Go consensus client). Exercises the gossipsub RPC
+# dissector (negotiation + SUBSCRIBE/GRAFT/PUBLISH on /meshsub) on a non-Go,
+# QUIC-native stack. The node publishes a plain test payload, so there are no
+# Ethereum consensus messages to assert — just the libp2p/gossipsub layer.
+# Its QUIC ports are 9000/9001 (decode-as passed as extra args).
+# ==========================================================================
+echo ""
+echo "=== test-data/eth-p2p-z.pcap ==="
+# eth-p2p-z's quiche stack sends a QUIC Retry; its post-Retry Initial trips
+# tshark's default out-of-order CRYPTO reassembly (a tshark/quiche interaction,
+# not a dissector or capture defect), so disable that reassembly for this capture.
+SUMMARY3=$(run_tshark test-data/eth-p2p-z.pcap test-data/eth-p2p-z-keys.log \
+    -o quic.reassemble_crypto_out_of_order:FALSE \
+    -d udp.port==9000,quic -d udp.port==9001,quic)
+
+echo ""
+echo "GossipSub (eth-p2p-z):"
+check "GossipSub frames" 20 "$(echo "$SUMMARY3" | grep -c "GOSSIPSUB" || true)"
+check "SUBSCRIBE" 1 "$(echo "$SUMMARY3" | grep -c "SUBSCRIBE" || true)"
+check "GRAFT" 1 "$(echo "$SUMMARY3" | grep -c "GRAFT" || true)"
+check "PUBLISH" 10 "$(echo "$SUMMARY3" | grep -c "PUBLISH" || true)"
+
+echo ""
+echo "No errors:"
+check_zero "No Lua errors in summary" "$(echo "$SUMMARY3" | grep -ci "lua error" || true)"
+
+# ==========================================================================
 echo ""
 echo "========================================="
 echo "  $pass passed, $fail failed"
